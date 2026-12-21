@@ -38,6 +38,10 @@
     :root {
       --logo-main: #172033;
       --logo-sub: #3B82F6;
+      --preview-card-bg: #fffdf8;
+      --preview-card-back-bg: #f8f5ed;
+      --preview-card-border: #e7e0d5;
+      --preview-card-shadow: 0 24px 54px rgba(52, 42, 25, .18);
       --primary: #2563eb;
       --primary-dark: #1d4ed8;
       --primary-soft: #eff6ff;
@@ -79,6 +83,10 @@
     :root[data-theme="dark"] {
       --logo-main: #E8EDF4;
       --logo-sub: #5683B2;
+      --preview-card-bg: #334355;
+      --preview-card-back-bg: #2a3746;
+      --preview-card-border: #52677d;
+      --preview-card-shadow: 0 26px 60px rgba(0, 0, 0, .38);
       --primary: #91b4df;
       --primary-dark: #a9c5e8;
       --primary-soft: #354a63;
@@ -119,6 +127,10 @@
     :root[data-theme="retro"] {
       --logo-main: #3B2F2F;
       --logo-sub: #6C8B55;
+      --preview-card-bg: #fff8e9;
+      --preview-card-back-bg: #f0e6d0;
+      --preview-card-border: #d6c6a5;
+      --preview-card-shadow: 0 24px 52px rgba(79, 58, 32, .20);
       --primary: #536b4e;
       --primary-dark: #40563d;
       --primary-soft: #e5eadc;
@@ -1145,32 +1157,108 @@
       .cards-heading-tools .btn { min-width:32px; min-height:33px; padding:5px 6px; }
     }
 
-    .modal.card-preview-modal {
-      width: min(100%, 430px);
-      padding: 8px;
-      border: 0;
-      border-radius: 0;
-      background-color: transparent;
-      box-shadow: none;
-      overflow: visible;
+    /* The preview backdrop owns horizontal clipping; the fan stage itself must stay open. */
+    #card-preview-modal {
+      padding-left:0;
+      padding-right:0;
+      overflow-x:clip;
+      overflow-y:visible;
     }
-    .preview-card {
-      position:relative;
-      display:block;
+    .modal.card-preview-modal {
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
       width:100%;
-      aspect-ratio:14 / 15;
+      max-width:none;
+      min-width:0;
+      max-height:calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px);
+      max-height:calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 28px);
+      padding:clamp(10px, 1.6dvh, 16px) 0 clamp(8px, 1.4dvh, 14px);
+      border:0;
+      border-radius:0;
+      background-color:transparent;
+      box-shadow:none;
+      overflow:visible;
+    }
+    .preview-carousel-viewport {
+      position:relative;
+      flex:0 1 auto;
+      width:100%;
+      max-width:none;
+      height:min(680px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 164px));
+      min-height:300px;
+      overflow:visible;
+      border-radius:0;
+      isolation:isolate;
+      touch-action:pan-y pinch-zoom;
+      -webkit-tap-highlight-color:transparent;
+      user-select:none;
+      -webkit-user-select:none;
+    }
+    /* The stack is the single perspective plane for its direct card-slot children.
+       The +4px origin matches the half-step card center (pose.y = 4px); the stack
+       stays flat so sibling cards remain ordered by z-index, never shared depth. */
+    .preview-card-stack { position:absolute; inset:0; overflow:visible; perspective:820px; perspective-origin:50% calc(50% + 4px); }
+    .preview-card {
+      position:absolute;
+      top:50%;
+      left:50%;
+      display:block;
+      width:min(28vw, 380px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 270px) * .6667));
+      max-width:none;
+      aspect-ratio:2 / 3;
       height:auto;
-      min-height:270px;
-      margin:0 auto;
+      margin:0;
       padding:0;
       border:0;
-      border-radius:22px;
+      border-radius:18px;
       background:transparent;
-      color:inherit;
+      color:var(--text);
       text-align:inherit;
-      perspective:1200px;
+      transform-style:preserve-3d;
       -webkit-tap-highlight-color:transparent;
+      cursor:pointer;
+      --fan-arc-rotate-y:0deg;
+      transform:translate3d(calc(-50% + var(--fan-x, 0px) + var(--preview-drag-x, 0px)), calc(-50% + var(--fan-y, 0px)), 0) rotateZ(var(--fan-angle, 0deg)) rotateY(var(--fan-arc-rotate-y, 0deg)) scale(var(--fan-scale, 1));
+      opacity:1;
+      filter:none;
+      transform-origin:center center;
+      transition:transform .52s cubic-bezier(.22,1,.36,1), opacity .46s ease, filter .52s cubic-bezier(.22,1,.36,1), box-shadow .52s cubic-bezier(.22,1,.36,1);
+      will-change:transform, opacity, filter;
+      -webkit-backface-visibility:hidden;
+      backface-visibility:hidden;
     }
+    .fan-card.is-active {
+      --fan-x:0px;
+      --fan-y:0px;
+      --fan-angle:0deg;
+      --fan-scale:1;
+      cursor:default;
+    }
+    /* Desktop: five settled cards, with +/-3 reserved for symmetric entry/exit. */
+    .fan-card[data-offset="1"] { --fan-x:clamp(80px, 13.55vw, 185px); --fan-y:8px; --fan-angle:4.5deg; --fan-scale:.94; }
+    .fan-card[data-offset="-1"] { --fan-x:clamp(-185px, -13.55vw, -80px); --fan-y:8px; --fan-angle:-4.5deg; --fan-scale:.94; }
+    .fan-card[data-offset="2"] { --fan-x:clamp(160px, 27vw, 340px); --fan-y:17px; --fan-angle:10deg; --fan-scale:.88; }
+    .fan-card[data-offset="-2"] { --fan-x:clamp(-340px, -27vw, -160px); --fan-y:17px; --fan-angle:-10deg; --fan-scale:.88; }
+    .fan-card[data-offset="3"] { --fan-x:clamp(245px, 42vw, 490px); --fan-y:27px; --fan-angle:16deg; --fan-scale:.82; }
+    .fan-card[data-offset="-3"] { --fan-x:clamp(-490px, -42vw, -245px); --fan-y:27px; --fan-angle:-16deg; --fan-scale:.82; }
+    .fan-card[data-offset="1"], .fan-card[data-offset="-1"] { filter:blur(1.6px); }
+    .fan-card[data-offset="2"], .fan-card[data-offset="-2"] { filter:blur(3.6px); }
+    .fan-card[data-offset="3"], .fan-card[data-offset="-3"] { filter:blur(6.5px); }
+    .fan-card.is-active { filter:none; opacity:1; }
+    .fan-card.is-active { z-index:auto; }
+    .fan-card.is-entering { opacity:0 !important; pointer-events:none !important; }
+    .fan-card.is-exiting { opacity:0 !important; pointer-events:none !important; }
+    .fan-card:not(.is-active) { cursor:pointer; }
+    .fan-card:not(.is-active) .preview-card-inner,
+    .fan-card:not(.is-active) .preview-card-flip-control,
+    .fan-card:not(.is-active) .preview-word-copy-trigger { pointer-events:none; }
+    .fan-card:not(.is-active) .preview-face-back,
+    .fan-card:not(.is-active) .card-examples-overlay { display:none !important; }
+    .fan-card.is-motion-face-locked .preview-face-back { display:flex !important; }
+    .fan-card:focus-visible { outline:3px solid color-mix(in srgb, var(--primary) 48%, transparent); outline-offset:5px; }
     .preview-card-flip-control {
       position:absolute;
       z-index:1;
@@ -1179,18 +1267,189 @@
       height:100%;
       padding:0;
       border:0;
-      border-radius:22px;
+      border-radius:18px;
       background:transparent;
       color:inherit;
       cursor:pointer;
     }
     .preview-card-flip-control:focus { outline:none; }
     .preview-card-flip-control:focus-visible { outline:3px solid rgba(37,99,235,.22); outline-offset:5px; }
-    .preview-card-inner { position:absolute; inset:0; z-index:2; display:block; transform-style:preserve-3d; transition:transform .48s cubic-bezier(.2,.75,.2,1); pointer-events:none; }
-    .preview-card > .card-examples-overlay { z-index:4; }
+    /* One shared flip motion for every true 3D card layer. The outer preview card keeps owning
+       its fan translate/rotateZ/arcRotateY/scale; only these inner layers receive the flip. */
+    /* A single continuous interval keeps angular velocity flowing through the edge-on position.
+       The spring-bezier supplies one controlled overshoot and a smooth settle without per-keyframe braking. */
+    @keyframes graspword-card-flip-to-back {
+      from { transform:rotateY(0deg); }
+      to   { transform:rotateY(180deg); }
+    }
+    @keyframes graspword-card-flip-to-front {
+      from { transform:rotateY(180deg); }
+      to   { transform:rotateY(0deg); }
+    }
+    .preview-card-inner,
+    .study-card-inner {
+      filter:none !important;
+      transition:none;
+    }
+    .preview-card-inner.is-flipping-to-back,
+    .study-card-inner.is-flipping-to-back {
+      animation:graspword-card-flip-to-back 480ms cubic-bezier(.34,1.56,.64,1) both;
+    }
+    .preview-card-inner.is-flipping-to-front,
+    .study-card-inner.is-flipping-to-front {
+      animation:graspword-card-flip-to-front 480ms cubic-bezier(.34,1.56,.64,1) both;
+    }
+    .preview-card-inner.is-flipping-to-back,
+    .preview-card-inner.is-flipping-to-front,
+    .study-card-inner.is-flipping-to-back,
+    .study-card-inner.is-flipping-to-front { transition:none !important; }
+    .preview-card-inner { position:absolute; inset:0; z-index:2; display:block; transform-style:preserve-3d; pointer-events:none; }
+    .fan-card > .card-examples-overlay { z-index:4; background:var(--preview-card-bg); border-color:var(--preview-card-border); box-shadow:var(--preview-card-shadow); }
     .preview-card-inner.is-flipped { transform:rotateY(180deg); }
-    .preview-card.is-showing-examples .preview-card-inner,
+    /* Keep the preserve-3d flip layer unflattened; examples crossfade above it as an opaque sibling layer. */
+    .preview-face, .fan-card > .card-examples-overlay { transition:filter .52s cubic-bezier(.22,1,.36,1); }
+    .preview-card .card-examples-overlay { opacity:1; visibility:visible; transition:opacity .28s cubic-bezier(.22,1,.36,1), transform .28s cubic-bezier(.22,1,.36,1); }
+    .preview-card .card-examples-overlay.hidden { opacity:0; visibility:hidden; transition:opacity .28s cubic-bezier(.22,1,.36,1), transform .28s cubic-bezier(.22,1,.36,1), visibility 0s linear .28s; }
     .study-card-shell.is-showing-examples .study-card-inner { visibility:hidden; }
+    .preview-carousel-navigation {
+      display:flex;
+      flex:0 0 auto;
+      align-items:center;
+      justify-content:center;
+      gap:18px;
+      width:min(100%, 420px);
+      min-height:54px;
+      margin:0 auto;
+    }
+    .preview-carousel-nav-btn {
+      display:inline-flex;
+      flex:0 0 42px;
+      align-items:center;
+      justify-content:center;
+      width:42px;
+      height:42px;
+      padding:0;
+      border:1px solid var(--line);
+      border-radius:50%;
+      background:color-mix(in srgb, var(--surface) 72%, transparent);
+      color:var(--text);
+      box-shadow:0 5px 16px rgba(15,23,42,.08);
+      transition:opacity .2s ease, transform .2s ease, background-color .25s ease, border-color .25s ease;
+    }
+    .preview-carousel-nav-btn:active:not(:disabled) { transform:scale(.94); }
+    .preview-carousel-nav-btn:disabled { opacity:.25; cursor:default; box-shadow:none; }
+    .preview-carousel-nav-btn svg { display:block; width:20px; height:20px; }
+    .preview-carousel-caption {
+      display:flex;
+      flex:1 1 auto;
+      min-width:0;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:0;
+      min-height:42px;
+      text-align:center;
+      opacity:1;
+      transform:translateY(0);
+      transition:opacity .2s ease, transform .2s ease;
+    }
+    .preview-carousel-caption.is-changing { opacity:0; transform:translateY(4px); }
+    .preview-carousel-current-count {
+      color:var(--muted);
+      font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size:12px;
+      font-weight:650;
+      letter-spacing:.18em;
+      line-height:1.35;
+      font-variant-numeric:tabular-nums;
+    }
+    .preview-actions { flex:0 0 auto; width:min(100%, 440px); margin-top:0; gap:7px; }
+    .preview-actions .btn { min-width:0; padding-left:7px; padding-right:7px; font-size:15px; }
+    #toggle-preview-examples-btn { padding-left:3px; padding-right:3px; font-size:11px; white-space:nowrap; }
+    #toggle-preview-examples-btn.is-active { color:var(--primary-dark); background:var(--primary-soft); border-color:var(--accent-line); }
+    .preview-carousel-viewport.is-dragging .fan-card,
+    .preview-carousel-viewport.is-virtual-motion .fan-card { transition:none !important; }
+    .preview-carousel-viewport.is-dragging .fan-card.is-active { cursor:grabbing; }
+    .preview-carousel-viewport.is-virtual-motion .fan-card-main,
+    .preview-carousel-viewport.is-virtual-motion .preview-status-badge,
+    .preview-carousel-viewport.is-virtual-motion .preview-face,
+    .preview-carousel-viewport.is-virtual-motion .fan-card > .card-examples-overlay { transition:none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      #card-preview-modal .preview-card { --fan-arc-rotate-y:0deg !important; }
+      .preview-card-inner, .study-card-inner {
+        animation:none !important;
+        transition:none !important;
+      }
+    }
+
+    @media (max-width:600px) {
+      .modal.card-preview-modal {
+        gap:8px;
+        padding:clamp(8px, 1.4dvh, 12px) 0 clamp(6px, 1.2dvh, 10px);
+      }
+      .preview-carousel-viewport {
+        height:clamp(220px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 166px), 500px);
+      }
+      .preview-card-stack { perspective:640px; perspective-origin:50% calc(50% + 4px); }
+      .preview-card {
+        width:min(68vw, 270px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 246px) * .6667));
+      }
+      .fan-card[data-offset="1"] { --fan-x:clamp(76px, 22.5vw, 108px); --fan-y:8px; --fan-angle:6.5deg; --fan-scale:.92; }
+      .fan-card[data-offset="-1"] { --fan-x:clamp(-108px, -22.5vw, -76px); --fan-y:8px; --fan-angle:-6.5deg; --fan-scale:.92; }
+      /* Mobile visibleRadius is 1; +/-2 remains the transient edge buffer. */
+      .fan-card[data-offset="2"] { --fan-x:178px; --fan-y:15px; --fan-angle:10deg; --fan-scale:.87; }
+      .fan-card[data-offset="-2"] { --fan-x:-178px; --fan-y:15px; --fan-angle:-10deg; --fan-scale:.87; }
+      .fan-card[data-offset="1"], .fan-card[data-offset="-1"] { filter:blur(1.2px); }
+      .fan-card[data-offset="2"], .fan-card[data-offset="-2"] { filter:blur(4.5px); }
+      /* Card contents and status badge keep the same fixed layout on every viewport. */
+      .preview-face { padding:22px 19px 20px; }
+      .preview-carousel-navigation { gap:12px; min-height:50px; }
+      .preview-carousel-nav-btn { flex-basis:40px; width:40px; height:40px; }
+      .preview-actions { gap:6px; }
+    }
+    @media (max-width:360px) {
+      .preview-card {
+        width:min(68vw, 238px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 246px) * .6667));
+      }
+      .preview-carousel-navigation { gap:9px; }
+      .preview-carousel-nav-btn { flex-basis:38px; width:38px; height:38px; }
+      .preview-actions .btn { padding-left:5px; padding-right:5px; font-size:13px; }
+    }
+    /* Short portrait phones retain vertical shadow room by scaling the card before shrinking controls. */
+    @media (max-width:600px) and (max-height:600px) and (orientation:portrait) {
+      .modal.card-preview-modal { gap:5px; }
+      .preview-carousel-viewport { height:clamp(210px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 150px), 450px); }
+      .preview-card { width:min(60vw, 250px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 230px) * .6667)); }
+    }
+    @media (max-width:600px) and (max-height:540px) and (orientation:portrait) {
+      .modal.card-preview-modal { gap:4px; padding-top:3px; padding-bottom:3px; }
+      .preview-carousel-viewport { height:clamp(190px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 138px), 360px); }
+      .preview-card { width:min(54vw, 215px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 220px) * .6667)); }
+      .preview-carousel-navigation { min-height:44px; }
+      .preview-carousel-nav-btn { width:36px; height:36px; flex-basis:36px; }
+      .preview-actions .btn { min-height:36px; }
+    }
+    @media (max-width:900px) and (max-height:520px) and (orientation:landscape) {
+      .modal.card-preview-modal { gap:4px; padding-top:4px; padding-bottom:4px; }
+      .preview-carousel-viewport {
+        height:clamp(180px, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 124px), 356px);
+        min-height:180px;
+      }
+      .preview-card { width:min(28vw, 240px, calc((100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 190px) * .52)); }
+      .fan-card[data-offset="1"] { --fan-x:clamp(80px, 13.55vw, 185px); --fan-y:4px; --fan-angle:3.8deg; --fan-scale:.94; }
+      .fan-card[data-offset="-1"] { --fan-x:clamp(-185px, -13.55vw, -80px); --fan-y:4px; --fan-angle:-3.8deg; --fan-scale:.94; }
+      .fan-card[data-offset="2"] { --fan-x:clamp(160px, 27vw, 340px); --fan-y:10px; --fan-angle:8deg; --fan-scale:.88; }
+      .fan-card[data-offset="-2"] { --fan-x:clamp(-340px, -27vw, -160px); --fan-y:10px; --fan-angle:-8deg; --fan-scale:.88; }
+      .preview-face { padding:16px 18px 17px; }
+      .preview-carousel-navigation { min-height:42px; }
+      .preview-carousel-nav-btn { width:34px; height:34px; flex-basis:34px; }
+      .preview-actions .btn { min-height:32px; height:34px; padding-top:5px; padding-bottom:5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .preview-carousel-viewport .fan-card { transition-duration:.12s !important; }
+      .preview-carousel-viewport .preview-carousel-caption { transition-duration:.08s !important; }
+    }
     .card-front-phonetic {
       display:block;
       margin:5px 0 0;
@@ -1291,24 +1550,43 @@
       align-items:center;
       justify-content:center;
       flex-direction:column;
-      padding:27px 22px 46px;
+      padding:26px 25px 24px;
       overflow:hidden;
-      border:1px solid var(--line);
-      border-radius:22px;
-      background-color:var(--surface);
-      box-shadow:0 16px 36px rgba(35,55,87,.10);
+      border:1px solid var(--preview-card-border);
+      border-radius:18px;
+      background-color:var(--preview-card-bg);
+      background-image:linear-gradient(145deg, color-mix(in srgb, var(--preview-card-bg) 96%, #ffffff) 0%, var(--preview-card-bg) 68%, color-mix(in srgb, var(--preview-card-back-bg) 55%, var(--preview-card-bg)) 100%);
+      box-shadow:var(--preview-card-shadow), inset 0 1px 0 rgba(255,255,255,.38);
       backface-visibility:hidden;
       -webkit-backface-visibility:hidden;
       text-align:center;
     }
-    .preview-face-front { transform:rotateY(0deg); }
-    .preview-face-back { transform:rotateY(180deg); background-color:var(--surface-soft); }
+    .preview-face-front { align-items:stretch; justify-content:space-between; text-align:left; transform:rotateY(0deg); }
+    .preview-face-back { transform:rotateY(180deg); background:var(--preview-card-back-bg); }
+    .fan-card-indexline { display:flex; align-items:center; justify-content:flex-end; gap:7px; min-height:16px; color:var(--muted); font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; font-weight:650; letter-spacing:.08em; font-variant-numeric:tabular-nums; }
+    .fan-card-status-dot { display:inline-block; flex:0 0 7px; width:7px; height:7px; border-radius:50%; background:var(--neutral); box-shadow:0 0 0 2px color-mix(in srgb, var(--neutral) 18%, transparent); }
+    .fan-card-status-dot[data-status="mastered"] { background:var(--success); box-shadow:0 0 0 2px color-mix(in srgb, var(--success) 20%, transparent); }
+    .fan-card-status-dot[data-status="unfamiliar"] { background:var(--warning); box-shadow:0 0 0 2px color-mix(in srgb, var(--warning) 20%, transparent); }
+    .fan-card-status-dot[data-status="unpracticed"] { background:var(--neutral); box-shadow:0 0 0 2px color-mix(in srgb, var(--neutral) 20%, transparent); }
+    .fan-card-main { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; align-items:center; justify-content:center; padding:10px 0 8px; text-align:center; }
+    .fan-card-main .face-label { margin:0 0 22px; color:var(--muted); font-size:9px; letter-spacing:.22em; }
+    .fan-card-main .preview-word-copy-trigger { max-width:100%; }
+    .fan-card .front-pos-badges { justify-content:center; margin-top:14px; }
+    .fan-card-footer { display:flex; min-height:52px; align-items:flex-end; justify-content:flex-start; padding:0 0 18px; }
+    .fan-card-core-meaning { display:flex; max-width:100%; flex-direction:column; gap:3px; color:var(--text-secondary); font-size:12px; line-height:1.5; text-align:left; }
+    .fan-card-core-meaning strong { color:var(--text); font-size:11px; font-weight:800; }
+    .fan-card-core-meaning span { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+    .preview-status-badge { position:absolute; top:18px; right:18px; z-index:3; min-width:27px; min-height:25px; justify-content:center; padding:4px 6px; }
+    .preview-status-badge svg { display:block; width:16px; height:16px; }
+    .preview-face-front { padding-top:56px; padding-bottom:30px; }
+    .fan-card-main { padding:4px 0 10px; }
+    .fan-card .tap-hint { opacity:.72; font-size:9px; }
     .preview-face-front.is-inactive,
     .preview-face-front.is-inactive * { pointer-events:none !important; }
-    .preview-face .face-content:not(#preview-front-text) { max-height:68%; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--muted) var(--surface); }
-    .preview-face .face-content:not(#preview-front-text)::-webkit-scrollbar { width:5px; }
-    .preview-face .face-content:not(#preview-front-text)::-webkit-scrollbar-track { background-color:var(--surface); }
-    .preview-face .face-content:not(#preview-front-text)::-webkit-scrollbar-thumb { border-radius:999px; background-color:var(--muted); transition:background-color .25s ease; }
+    .preview-face .face-content:not([data-preview-role="front-text"]) { max-height:68%; overflow:auto; scrollbar-width:thin; scrollbar-color:var(--muted) var(--surface); }
+    .preview-face .face-content:not([data-preview-role="front-text"])::-webkit-scrollbar { width:5px; }
+    .preview-face .face-content:not([data-preview-role="front-text"])::-webkit-scrollbar-track { background-color:var(--surface); }
+    .preview-face .face-content:not([data-preview-role="front-text"])::-webkit-scrollbar-thumb { border-radius:999px; background-color:var(--muted); transition:background-color .25s ease; }
     .preview-word-copy-trigger {
       position:relative;
       display:inline-flex;
@@ -1386,7 +1664,7 @@
     }
     /* Preview-only word sizing: override the shared .face-content scroll limit
        so descenders remain visible without changing Practice Mode cards. */
-    .preview-word-copy-trigger #preview-front-text {
+    .preview-word-copy-trigger [data-preview-role="front-text"] {
       display:block;
       flex:0 1 auto;
       min-width:0;
@@ -1400,6 +1678,7 @@
       white-space:nowrap;
       overflow-wrap:normal;
       word-break:normal;
+      transition:none !important;
     }
     .preview-word-copy-icon {
       position:static;
@@ -1407,6 +1686,7 @@
       align-items:center;
       justify-content:center;
       flex:0 0 16px;
+      flex-shrink:0;
       width:16px;
       height:16px;
       overflow:visible;
@@ -1445,7 +1725,6 @@
     .preview-face .study-card-back-content .meaning-line { grid-template-columns:52px minmax(0,1fr); gap:7px; }
     .preview-face .study-card-back-content .meaning-line strong { font-size:13px; }
     .preview-face .study-card-back-content .meaning-line span { font-size:clamp(15px,4vw,19px); line-height:1.55; }
-    .preview-status-row { display:flex; justify-content:center; margin:0 0 12px; }
     .preview-actions { gap:7px; }
     .preview-actions .btn { min-width:0; padding-left:7px; padding-right:7px; font-size:15px; }
     #toggle-preview-examples-btn { padding-left:3px; padding-right:3px; font-size:11px; white-space:nowrap; }
@@ -1996,7 +2275,7 @@
       position: absolute;
       inset: 0;
       transform-style: preserve-3d;
-      transition: transform .48s cubic-bezier(.2,.75,.2,1);
+      filter:none !important;
     }
     .study-card-inner.is-flipped { transform: rotateY(180deg); }
     .study-face {
@@ -2483,6 +2762,12 @@
     :root[data-theme="retro"] .study-face-back {
       background-color: var(--surface-soft);
     }
+    :root[data-theme="light"] .preview-face { background-color:var(--preview-card-bg); border-color:var(--preview-card-border); }
+    :root[data-theme="light"] .preview-face-back { background-color:var(--preview-card-back-bg); }
+    :root[data-theme="dark"] .preview-face { background-color:var(--preview-card-bg); border-color:var(--preview-card-border); }
+    :root[data-theme="dark"] .preview-face-back { background-color:var(--preview-card-back-bg); }
+    :root[data-theme="retro"] .preview-face { background-color:var(--preview-card-bg); border-color:var(--preview-card-border); }
+    :root[data-theme="retro"] .preview-face-back { background-color:var(--preview-card-back-bg); }
     :root[data-theme="dark"] .text-input,
     :root[data-theme="dark"] .text-area,
     :root[data-theme="dark"] .number-input,
@@ -2857,7 +3142,7 @@
     .settings-menu-body,
     .add-card-form-body,
     .dict-import-results,
-    .modal .face-content:not(#preview-front-text) {
+    .modal .face-content:not([data-preview-role="front-text"]) {
       transition:background-color .18s ease, color .18s ease, border-color .18s ease, scrollbar-color .18s ease;
     }
     .study-options-modal {
@@ -2867,14 +3152,14 @@
     .settings-menu-body::-webkit-scrollbar-thumb,
     .add-card-form-body::-webkit-scrollbar-thumb,
     .dict-import-results::-webkit-scrollbar-thumb,
-    .preview-face .face-content:not(#preview-front-text)::-webkit-scrollbar-thumb {
+    .preview-face .face-content:not([data-preview-role="front-text"])::-webkit-scrollbar-thumb {
       transition:background-color .18s ease, border-color .18s ease;
     }
     .modal::-webkit-scrollbar-track,
     .settings-menu-body::-webkit-scrollbar-track,
     .add-card-form-body::-webkit-scrollbar-track,
     .dict-import-results::-webkit-scrollbar-track,
-    .preview-face .face-content:not(#preview-front-text)::-webkit-scrollbar-track {
+    .preview-face .face-content:not([data-preview-role="front-text"])::-webkit-scrollbar-track {
       transition:background-color .18s ease;
     }
 
@@ -3917,46 +4202,22 @@
     </section>
   </div>
 
-  <!-- Card preview modal -->
+  <!-- Card preview modal: fan-stack browser, separate from Practice Mode cards. -->
   <div class="modal-backdrop hidden" id="card-preview-modal" role="presentation" aria-hidden="true">
-    <section class="modal card-preview-modal" role="dialog" aria-modal="true" aria-label="卡牌預覽">
-      <div class="preview-status-row"><span class="status-badge" id="preview-status-badge"><svg class="status-symbol" viewBox="0 0 256 256" aria-hidden="true" focusable="false"><use href="#status-icon-unpracticed"></use></svg><span>尚未練習</span></span></div>
-      <div class="preview-card" id="preview-card">
-        <button class="preview-card-flip-control" id="preview-card-flip-btn" type="button" aria-label="卡牌預覽，點擊翻面" aria-pressed="false"></button>
-        <div class="preview-card-inner" id="preview-card-inner">
-          <div class="preview-face preview-face-front">
-            <span class="face-label">ENGLISH</span>
-            <button class="preview-word-copy-trigger" id="preview-word-copy-btn" type="button" aria-label="複製單字" title="複製單字">
-              <span class="face-content" id="preview-front-text"></span>
-              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy preview-icon preview-word-copy-icon copy-icon" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy-check preview-icon preview-word-copy-icon copy-check-icon" aria-hidden="true"><path d="m12 15 2 2 4-4"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-            </button>
-            <span class="card-front-phonetic hidden" id="preview-front-phonetic" aria-label="音標"></span>
-            <span class="front-pos-badges" id="preview-front-pos" aria-label="詞性"></span>
-            <span class="tap-hint">
-              <svg class="ph-icon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M56,76a60,60,0,0,1,120,0,8,8,0,0,1-16,0,44,44,0,0,0-88,0,8,8,0,1,1-16,0Zm140,44a27.9,27.9,0,0,0-13.36,3.39A28,28,0,0,0,144,106.7V76a28,28,0,0,0-56,0v80l-3.82-6.13a28,28,0,0,0-48.41,28.17l29.32,50A8,8,0,1,0,78.89,220L49.6,170a12,12,0,1,1,20.78-12l.14.23,18.68,30A8,8,0,0,0,104,184V76a12,12,0,0,1,24,0v68a8,8,0,1,0,16,0V132a12,12,0,0,1,24,0v20a8,8,0,0,0,16,0v-4a12,12,0,0,1,24,0v36c0,21.61-7.1,36.3-7.16,36.42a8,8,0,0,0,3.58,10.73A7.9,7.9,0,0,0,208,232a8,8,0,0,0,7.16-4.42c.37-.73,8.85-18,8.85-43.58V148A28,28,0,0,0,196,120Z"></path></svg>
-              <span>點擊卡片翻面</span>
-            </span>
-          </div>
-          <div class="preview-face preview-face-back">
-            <span class="face-label study-meaning-heading">
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
-              <span>各詞性中文釋義</span>
-            </span>
-            <div class="face-content study-card-back-content meaning-list" id="preview-back-text"></div>
-            <span class="tap-hint">
-              <svg class="ph-icon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M56,76a60,60,0,0,1,120,0,8,8,0,0,1-16,0,44,44,0,0,0-88,0,8,8,0,1,1-16,0Zm140,44a27.9,27.9,0,0,0-13.36,3.39A28,28,0,0,0,144,106.7V76a28,28,0,0,0-56,0v80l-3.82-6.13a28,28,0,0,0-48.41,28.17l29.32,50A8,8,0,1,0,78.89,220L49.6,170a12,12,0,1,1,20.78-12l.14.23,18.68,30A8,8,0,0,0,104,184V76a12,12,0,0,1,24,0v68a8,8,0,1,0,16,0V132a12,12,0,0,1,24,0v20a8,8,0,0,0,16,0v-4a12,12,0,0,1,24,0v36c0,21.61-7.1,36.3-7.16,36.42a8,8,0,0,0,3.58,10.73A7.9,7.9,0,0,0,208,232a8,8,0,0,0,7.16-4.42c.37-.73,8.85-18,8.85-43.58V148A28,28,0,0,0,196,120Z"></path></svg>
-              <span>再點一下翻回英文</span>
-            </span>
-          </div>
+    <section class="modal card-preview-modal" role="dialog" aria-modal="true" aria-label="卡牌預覽與瀏覽" tabindex="-1">
+      <div class="preview-carousel-viewport" id="preview-carousel-viewport" aria-label="卡牌扇形輪播區">
+        <div class="preview-card-stack" id="preview-card-stack"></div>
+      </div>
+      <div class="preview-carousel-navigation" aria-label="卡牌瀏覽控制">
+        <button class="preview-carousel-nav-btn" id="preview-carousel-prev-btn" type="button" aria-label="上一張卡牌" title="上一張卡牌" disabled>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="preview-carousel-caption" id="preview-carousel-caption" aria-live="polite" aria-atomic="true">
+          <span class="preview-carousel-current-count" id="preview-current-count">01 / 01</span>
         </div>
-        <div class="card-examples-overlay hidden" id="preview-card-examples" aria-hidden="true" aria-live="polite">
-          <div class="face-label study-examples-heading">
-            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>
-            <span>EXAMPLES</span>
-          </div>
-          <ol class="card-examples-display-list" id="preview-card-examples-list" aria-label="英文例句"></ol>
-        </div>
+        <button class="preview-carousel-nav-btn" id="preview-carousel-next-btn" type="button" aria-label="下一張卡牌" title="下一張卡牌">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </button>
       </div>
       <div class="modal-actions preview-actions">
         <button class="btn btn-outline" id="return-card-preview-btn" type="button" aria-label="返回" title="返回">
@@ -4519,7 +4780,23 @@
     let pointerStart = null;
     let dragAnimationFrame = 0;
     let previewCardId = null;
+    let previewCarouselIndex = -1;
     let previewCopyResetTimer = null;
+    let previewPointerGesture = null;
+    let previewSuppressClickUntil = 0;
+    const previewMobileMediaQuery = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 600px)')
+      : null;
+    let previewVisibleRadius = previewMobileMediaQuery?.matches ? 1 : 2;
+    let previewLastRenderedCenter = -1;
+    // Continuous preview position. previewCarouselIndex remains the nearest settled/visual integer index.
+    let previewVirtualIndex = -1;
+    let previewMotionFrame = 0;
+    let previewMotionTarget = null;
+    let previewMotionOriginIndex = -1;
+    let previewMotionToken = 0;
+    let previewMotionStartedAt = 0;
+    let previewMotionStartIndex = -1;
     let isShowingPreviewExamples = false;
     let isShowingStudyExamples = false;
     let isAdvancing = false;
@@ -8140,6 +8417,483 @@
       });
     }
 
+    const cardFlipAnimationNames = new Set([
+      'graspword-card-flip-to-back',
+      'graspword-card-flip-to-front'
+    ]);
+    const cardFlipAnimationCleanupBound = new WeakSet();
+
+    function cancelCardFlipAnimation(inner) {
+      if (!inner) return;
+      if (typeof inner.getAnimations === 'function') {
+        inner.getAnimations().forEach(animation => {
+          if (cardFlipAnimationNames.has(animation.animationName)) animation.cancel();
+        });
+      }
+      inner.classList.remove('is-flipping-to-back', 'is-flipping-to-front');
+    }
+
+    function bindCardFlipAnimationCleanup(inner) {
+      if (!inner || cardFlipAnimationCleanupBound.has(inner)) return;
+      cardFlipAnimationCleanupBound.add(inner);
+      inner.addEventListener('animationend', event => {
+        if (event.target !== inner || !cardFlipAnimationNames.has(event.animationName)) return;
+        inner.classList.remove(event.animationName === 'graspword-card-flip-to-back'
+          ? 'is-flipping-to-back'
+          : 'is-flipping-to-front');
+        // Explicitly release the finished fill-mode animation after the base transform
+        // has reached the matching .is-flipped endpoint.
+        inner.getAnimations().forEach(animation => {
+          if (animation.animationName === event.animationName) animation.cancel();
+        });
+        if (event.animationName === 'graspword-card-flip-to-front') {
+          // An outgoing preview card keeps its back face rendered only until this
+          // return flip finishes; release the temporary visibility lock afterward.
+          inner.closest('.fan-card')?.classList.remove('is-motion-face-locked');
+        }
+      });
+    }
+
+    function setCardFlipState(inner, flipped, animate = true) {
+      if (!inner) return;
+      cancelCardFlipAnimation(inner);
+      inner.classList.toggle('is-flipped', Boolean(flipped));
+      // Force the stable logical face to commit before restarting the direction-specific keyframes.
+      void inner.offsetWidth;
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (!animate || reducedMotion) return;
+      bindCardFlipAnimationCleanup(inner);
+      inner.classList.add(flipped ? 'is-flipping-to-back' : 'is-flipping-to-front');
+    }
+
+    function getActivePreviewCardNode() {
+      return $('#preview-card-stack')?.querySelector('.fan-card.is-active') || null;
+    }
+
+    function renderPreviewFanCardMarkup(card, index) {
+
+      const status = ['mastered', 'unfamiliar', 'unpracticed'].includes(card.status) ? card.status : 'unpracticed';
+      const statusText = statusLabel(status);
+      return `
+        <article class="preview-card fan-card" data-preview-card-id="${escapeHtml(card.id)}" data-preview-index="${index}" data-offset="${index - previewCarouselIndex}" role="button" tabindex="0" aria-label="切換至第 ${index + 1} 張卡牌：${escapeHtml(card.front)}">
+          <button class="preview-card-flip-control" type="button" data-preview-action="flip" aria-label="卡牌預覽，點擊翻面" aria-pressed="false"></button>
+          <div class="preview-card-inner" data-preview-role="inner">
+            <div class="preview-face preview-face-front" data-preview-role="front-face">
+              <span class="status-badge preview-status-badge ${statusClass(status)}" title="${escapeHtml(statusText)}" aria-label="${escapeHtml(statusText)}">${statusIcon(status)}</span>
+              <div class="fan-card-main">
+                <span class="face-label">ENGLISH</span>
+                <button class="preview-word-copy-trigger" type="button" data-preview-role="copy-trigger" data-preview-action="copy" aria-label="複製單字" title="複製單字">
+                  <span class="face-content" data-preview-role="front-text">${escapeHtml(card.front)}</span>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy preview-icon preview-word-copy-icon copy-icon" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-copy-check preview-icon preview-word-copy-icon copy-check-icon" aria-hidden="true"><path d="m12 15 2 2 4-4"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                </button>
+                <span class="card-front-phonetic${String(card.phonetic || '').trim() ? '' : ' hidden'}" data-preview-role="phonetic" aria-label="音標">${escapeHtml(String(card.phonetic || '').trim())}</span>
+                <span class="front-pos-badges" data-preview-role="front-pos" aria-label="詞性">${frontPosBadgesMarkup(card)}</span>
+              </div>
+              <span class="tap-hint">
+                <svg class="ph-icon" xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="currentColor" viewBox="0 0 256 256" aria-hidden="true"><path d="M56,76a60,60,0,0,1,120,0,8,8,0,0,1-16,0,44,44,0,0,0-88,0,8,8,0,1,1-16,0Zm140,44a27.9,27.9,0,0,0-13.36,3.39A28,28,0,0,0,144,106.7V76a28,28,0,0,0-56,0v80l-3.82-6.13a28,28,0,0,0-48.41,28.17l29.32,50A8,8,0,1,0,78.89,220L49.6,170a12,12,0,1,1,20.78-12l.14.23,18.68,30A8,8,0,0,0,104,184V76a12,12,0,0,1,24,0v68a8,8,0,1,0,16,0V132a12,12,0,0,1,24,0v20a8,8,0,0,0,16,0v-4a12,12,0,0,1,24,0v36c0,21.61-7.1,36.3-7.16,36.42a8,8,0,0,0,3.58,10.73A7.9,7.9,0,0,0,208,232a8,8,0,0,0,7.16-4.42c.37-.73,8.85-18,8.85-43.58V148A28,28,0,0,0,196,120Z"></path></svg>
+                <span>點擊卡片翻面</span>
+              </span>
+            </div>
+            <div class="preview-face preview-face-back" data-preview-role="back-face">
+              <span class="face-label study-meaning-heading">
+                <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>
+                <span>各詞性中文釋義</span>
+              </span>
+              <div class="face-content study-card-back-content meaning-list" data-preview-role="back-text">${meaningMarkup(card)}</div>
+              <span class="tap-hint"><span>再點一下翻回英文</span></span>
+            </div>
+          </div>
+          <div class="card-examples-overlay hidden" data-preview-role="examples" aria-hidden="true" aria-live="polite">
+            <div class="face-label study-examples-heading">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h8"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>
+              <span>EXAMPLES</span>
+            </div>
+            <ol class="card-examples-display-list" data-preview-role="examples-list" aria-label="英文例句"></ol>
+          </div>
+        </article>`;
+    }
+
+    function createPreviewFanCardNode(card, index) {
+      const template = document.createElement('template');
+      template.innerHTML = renderPreviewFanCardMarkup(card, index).trim();
+      const node = template.content.firstElementChild;
+      if (!node) throw new Error('Unable to create preview card element.');
+      renderCardExamplesList(node.querySelector('[data-preview-role="examples-list"]'), card);
+      return node;
+    }
+
+    function updatePreviewCarouselCaption(card, index, total) {
+      const caption = $('#preview-carousel-caption');
+      const count = $('#preview-current-count');
+      if (!caption || !count || !card) return;
+      caption.classList.add('is-changing');
+      requestAnimationFrame(() => {
+        count.textContent = `${String(index + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
+        caption.setAttribute('aria-label', `第 ${index + 1} 張，共 ${total} 張`);
+        requestAnimationFrame(() => caption.classList.remove('is-changing'));
+      });
+    }
+
+    function updatePreviewCarouselControls(total) {
+      const previous = $('#preview-carousel-prev-btn');
+      const next = $('#preview-carousel-next-btn');
+      if (previous) previous.disabled = previewCarouselIndex <= 0;
+      if (next) next.disabled = previewCarouselIndex < 0 || previewCarouselIndex >= total - 1;
+    }
+
+    function configurePreviewFanCardNode(node, card, index, centerIndex = previewCarouselIndex, moving = false) {
+      const offset = index - centerIndex;
+      const active = index === centerIndex;
+      node.dataset.previewCardId = card.id;
+      node.dataset.previewIndex = String(index);
+      node.dataset.offset = String(Math.round(offset));
+      node.inert = false;
+      node.removeAttribute('aria-hidden');
+      node.classList.toggle('is-active', active);
+      const inner = node.querySelector('[data-preview-role="inner"]');
+      const isFlipped = inner?.classList.contains('is-flipped');
+      const isFlippingBack = inner?.classList.contains('is-flipping-to-front');
+      node.classList.toggle('is-motion-face-locked', Boolean(
+        (moving && isFlipped) || (!active && isFlippingBack)
+      ));
+      node.setAttribute('role', active ? 'group' : 'button');
+      node.setAttribute('aria-label', active
+        ? `目前第 ${index + 1} 張卡牌：${card.front}`
+        : `切換至第 ${index + 1} 張卡牌：${card.front}`);
+      node.tabIndex = active ? -1 : 0;
+
+      const flipButton = node.querySelector('[data-preview-action="flip"]');
+      const copyButton = node.querySelector('[data-preview-action="copy"]');
+      const examplesOverlay = node.querySelector('[data-preview-role="examples"]');
+      if (inner) {
+        inner.inert = !active;
+        inner.setAttribute('aria-hidden', String(!active));
+      }
+      if (flipButton) flipButton.disabled = !active;
+      if (copyButton) copyButton.disabled = !active;
+      if (examplesOverlay) {
+        examplesOverlay.inert = !active;
+        if (!active) {
+          examplesOverlay.classList.add('hidden');
+          examplesOverlay.setAttribute('aria-hidden', 'true');
+        }
+      }
+      const frontFace = node.querySelector('[data-preview-role="front-face"]');
+      if (frontFace && !active) {
+        frontFace.classList.remove('is-inactive');
+        frontFace.inert = false;
+        frontFace.setAttribute('aria-hidden', 'false');
+      }
+    }
+
+    function getPreviewVisibleRadius() {
+      return previewMobileMediaQuery?.matches ? 1 : 2;
+    }
+
+    function removePreviewFanCardNode(node) {
+      node?.remove();
+    }
+
+    function clampPreviewValue(value, min, max) {
+      return Math.max(min, Math.min(max, value));
+    }
+
+    function lerpPreviewValue(a, b, t) {
+      return a + (b - a) * t;
+    }
+
+    function getPreviewPoseKeypoints() {
+      const viewport = $('#preview-carousel-viewport');
+      const width = viewport?.clientWidth || window.innerWidth || 390;
+      if (previewMobileMediaQuery?.matches) {
+        const x1 = clampPreviewValue(width * 0.225, 76, 108);
+        return [
+          { d:0, x:0, y:0, angle:0, scale:1, blur:0 },
+          { d:1, x:x1, y:8, angle:6.5, scale:.92, blur:1.2 },
+          { d:2, x:178, y:15, angle:10, scale:.87, blur:4.5 }
+        ];
+      }
+      const shortLandscape = window.matchMedia?.('(max-width: 900px) and (max-height: 520px) and (orientation: landscape)').matches;
+      const x1 = clampPreviewValue(width * .1355, 80, 185);
+      const x2 = clampPreviewValue(width * .27, 160, 340);
+      const x3 = clampPreviewValue(width * .42, 245, 490);
+      return [
+        { d:0, x:0, y:0, angle:0, scale:1, blur:0 },
+        { d:1, x:x1, y:shortLandscape ? 4 : 8, angle:shortLandscape ? 3.8 : 4.5, scale:.94, blur:1.6 },
+        { d:2, x:x2, y:shortLandscape ? 10 : 17, angle:shortLandscape ? 8 : 10, scale:.88, blur:3.6 },
+        { d:3, x:x3, y:shortLandscape ? 20 : 27, angle:shortLandscape ? 14 : 16, scale:.82, blur:6.5 }
+      ];
+    }
+
+    function interpolatePreviewPose(distance, keypoints) {
+      const d = Math.max(0, distance);
+      if (d <= keypoints[0].d) return keypoints[0];
+      for (let i = 1; i < keypoints.length; i++) {
+        const left = keypoints[i - 1];
+        const right = keypoints[i];
+        if (d <= right.d) {
+          const t = clampPreviewValue((d - left.d) / (right.d - left.d), 0, 1);
+          return {
+            d,
+            x:lerpPreviewValue(left.x, right.x, t),
+            y:lerpPreviewValue(left.y, right.y, t),
+            angle:lerpPreviewValue(left.angle, right.angle, t),
+            scale:lerpPreviewValue(left.scale, right.scale, t),
+            blur:lerpPreviewValue(left.blur, right.blur, t)
+          };
+        }
+      }
+      return keypoints[keypoints.length - 1];
+    }
+
+    function smoothPreviewStep(t) {
+      const value = clampPreviewValue(t, 0, 1);
+      return value * value * (3 - 2 * value);
+    }
+
+    function getPreviewTransitionState(virtualIndex, moving, cardCount) {
+      // Side-flip belongs only to the two cards currently exchanging the preview.
+      // While idle every card stays flat; during motion the active pair is the
+      // adjacent index interval containing virtualIndex.
+      if (!moving || cardCount < 2 || !Number.isFinite(virtualIndex)) return null;
+
+      let motionDirection = 0;
+      const gestureDeltaX = previewPointerGesture?.dragging ? previewPointerGesture.deltaX : 0;
+      if (Math.abs(gestureDeltaX) > .01) {
+        motionDirection = gestureDeltaX < 0 ? 1 : -1;
+      }
+      if (!motionDirection && Number.isFinite(previewMotionTarget)) {
+        const targetDelta = previewMotionTarget - virtualIndex;
+        if (Math.abs(targetDelta) > .001) motionDirection = Math.sign(targetDelta);
+      }
+      if (!motionDirection && Number.isFinite(previewMotionStartIndex)) {
+        const startDelta = virtualIndex - previewMotionStartIndex;
+        if (Math.abs(startDelta) > .001) motionDirection = Math.sign(startDelta);
+      }
+      if (!motionDirection && Number.isFinite(previewMotionOriginIndex)) {
+        const originDelta = virtualIndex - previewMotionOriginIndex;
+        if (Math.abs(originDelta) > .001) motionDirection = Math.sign(originDelta);
+      }
+
+      const nearestInteger = Math.round(virtualIndex);
+      const atInteger = Math.abs(virtualIndex - nearestInteger) < .00001;
+      const lowerIndex = atInteger && motionDirection < 0
+        ? nearestInteger - 1
+        : Math.floor(virtualIndex);
+      const upperIndex = lowerIndex + 1;
+      const maxIndex = cardCount - 1;
+
+      // Rubber-band travel beyond either deck edge has no second card to turn with.
+      if (lowerIndex < 0 || upperIndex > maxIndex) return null;
+
+      const progress = clampPreviewValue(virtualIndex - lowerIndex, 0, 1);
+      const peakAngle = previewMobileMediaQuery?.matches ? 23 : 25;
+      const angle = peakAngle * Math.sin(Math.PI * progress);
+      return { lowerIndex, upperIndex, progress, angle };
+    }
+
+    function getPreviewRollAngle(distance, pose, keypoints) {
+      // Keep the center transition almost upright. This quintic curve starts with
+      // zero slope, passes through a 1deg midpoint, and rejoins the settled fan
+      // angle with its original slope at |offset| = 1 (no value/slope discontinuity).
+      if (distance >= 1 || keypoints.length < 3) return pose.angle;
+      const side = keypoints[1];
+      const next = keypoints[2];
+      const t = clampPreviewValue(distance, 0, 1);
+      const endSlope = (next.angle - side.angle) / (next.d - side.d);
+      const midpointRoll = 1;
+      const coefficient3 = -6 * side.angle + endSlope + 32 * midpointRoll;
+      const coefficient4 = 17 * side.angle - 3 * endSlope - 64 * midpointRoll;
+      const coefficient5 = -10 * side.angle + 2 * endSlope + 32 * midpointRoll;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      return t3 * (coefficient3 + t * (coefficient4 + t * coefficient5));
+    }
+
+    function applyCardPose(cardEl, offset, isSettled, transitionAngle = 0) {
+      if (!cardEl) return;
+      const distance = Math.abs(offset);
+      const direction = offset < 0 ? -1 : 1;
+      const keypoints = getPreviewPoseKeypoints();
+      const pose = interpolatePreviewPose(distance, keypoints);
+      const rollAngle = getPreviewRollAngle(distance, pose, keypoints);
+      const radius = previewVisibleRadius;
+      const opacity = distance <= radius ? 1 : clampPreviewValue(radius + 1 - distance, 0, 1);
+      const stackZ = Math.round(10000 - distance * 1000) + (cardEl.classList.contains('is-active') ? 100 : 0);
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      // Only the two cards in the live hand-off receive Y rotation. The left
+      // member uses +Y, the right member uses -Y; every resting/other card is flat.
+      const arcDirection = offset < -.00001 ? 1 : offset > .00001 ? -1 : 0;
+      const arcClamp = previewMobileMediaQuery?.matches ? 27 : 30;
+      const arcRotateY = reducedMotion ? 0 : clampPreviewValue(arcDirection * transitionAngle, -arcClamp, arcClamp);
+
+      cardEl.style.setProperty('--fan-arc-rotate-y', `${arcRotateY.toFixed(2)}deg`);
+      // CSS transforms are applied right-to-left: rotateY runs before rotateZ,
+      // so the in-plane roll turns the already-yawed card as one rigid rectangle.
+      cardEl.style.transform = `translate3d(calc(-50% + ${pose.x * direction}px), calc(-50% + ${pose.y}px), 0) rotateZ(${rollAngle * direction}deg) rotateY(var(--fan-arc-rotate-y, 0deg)) scale(${pose.scale})`;
+      // Keep the card wrapper at full opacity with no filter; edge fading and blur live on the face planes.
+      // This avoids flattening the .preview-card-inner preserve-3d context while a flipped card moves outward.
+      cardEl.style.opacity = '1';
+      cardEl.style.filter = 'none';
+      cardEl.style.pointerEvents = distance <= radius ? '' : 'none';
+      const faceFilter = isSettled && distance < .001 ? 'none' : `blur(${pose.blur.toFixed(2)}px)`;
+      cardEl.querySelectorAll('.preview-face').forEach(face => {
+        face.style.filter = faceFilter;
+        face.style.opacity = opacity.toFixed(3);
+      });
+      const examplesOverlay = cardEl.querySelector('.card-examples-overlay');
+      if (examplesOverlay && !examplesOverlay.classList.contains('hidden')) {
+        examplesOverlay.style.filter = faceFilter;
+        examplesOverlay.style.opacity = opacity.toFixed(3);
+      }
+      cardEl.style.zIndex = String(stackZ);
+      cardEl.dataset.virtualOffset = offset.toFixed(4);
+
+      // Card internals remain fixed; only this outer slot changes pose with virtualIndex.
+    }
+
+    function renderPreviewCarouselWindow(options = {}) {
+      const deck = getCurrentDeck();
+      const stack = $('#preview-card-stack');
+      if (!deck || !stack || previewCarouselIndex < 0 || previewCarouselIndex >= deck.cards.length) return;
+
+      const cards = deck.cards;
+      const radius = getPreviewVisibleRadius();
+      previewVisibleRadius = radius;
+      const moving = options.moving === true;
+      const virtualIndex = Number.isFinite(previewVirtualIndex) ? previewVirtualIndex : previewCarouselIndex;
+      const centerIndex = clampPreviewValue(Math.round(virtualIndex), 0, cards.length - 1);
+      const start = Math.max(0, moving ? Math.ceil(virtualIndex - radius - 1 - 1e-6) : centerIndex - radius);
+      const end = Math.min(cards.length - 1, moving ? Math.floor(virtualIndex + radius + 1 + 1e-6) : centerIndex + radius);
+      const wantedIndexes = new Set();
+      for (let index = start; index <= end; index++) wantedIndexes.add(index);
+
+      const existingNodes = Array.from(stack.querySelectorAll('.fan-card'));
+      const nodesByIndex = new Map();
+      existingNodes.forEach(node => {
+        const index = Number(node.dataset.previewIndex);
+        if (nodesByIndex.has(index)) {
+          removePreviewFanCardNode(node);
+          return;
+        }
+        nodesByIndex.set(index, node);
+      });
+
+      existingNodes.forEach(node => {
+        if (!node.isConnected) return;
+        const index = Number(node.dataset.previewIndex);
+        if (!wantedIndexes.has(index) || cards[index]?.id !== node.dataset.previewCardId) {
+          // During continuous motion a card is removed only after its interpolated opacity reaches zero.
+          removePreviewFanCardNode(node);
+          nodesByIndex.delete(index);
+        }
+      });
+
+      const activeNodesByIndex = new Map(
+        Array.from(stack.querySelectorAll('.fan-card')).map(node => [Number(node.dataset.previewIndex), node])
+      );
+      for (let index = start; index <= end; index++) {
+        const card = cards[index];
+        let node = activeNodesByIndex.get(index);
+        if (node && node.dataset.previewCardId !== card.id) {
+          removePreviewFanCardNode(node);
+          node = null;
+        }
+        if (!node) {
+          node = createPreviewFanCardNode(card, index);
+          stack.appendChild(node);
+          activeNodesByIndex.set(index, node);
+          // Newly mounted neighbors may become centered before the next settle.
+          // Measure them now, while the preview is visible, using untransformed layout widths.
+          const previewModal = $('#card-preview-modal');
+          if (previewModal && !previewModal.classList.contains('hidden')) {
+            fitPreviewCardNodeFrontText(node);
+          }
+        }
+      }
+
+      const centerChanged = centerIndex !== previewLastRenderedCenter;
+      if (centerChanged || options.immediate === true) {
+        for (const [index, node] of activeNodesByIndex) {
+          configurePreviewFanCardNode(node, cards[index], index, centerIndex, moving);
+        }
+      } else if (moving) {
+        // A previously centered flipped card keeps its actual face visible while it moves into the fan.
+        activeNodesByIndex.forEach(node => {
+          const inner = node.querySelector('[data-preview-role="inner"]');
+          const keepBackFaceVisible = inner?.classList.contains('is-flipped') ||
+            (!node.classList.contains('is-active') && inner?.classList.contains('is-flipping-to-front'));
+          node.classList.toggle('is-motion-face-locked', Boolean(keepBackFaceVisible));
+        });
+      }
+
+      const transitionState = getPreviewTransitionState(virtualIndex, moving, cards.length);
+      for (const [index, node] of activeNodesByIndex) {
+        const offset = index - virtualIndex;
+        const isTransitionCard = transitionState &&
+          (index === transitionState.lowerIndex || index === transitionState.upperIndex);
+        const transitionAngle = isTransitionCard ? transitionState.angle : 0;
+        applyCardPose(node, offset, !moving && Math.abs(offset) < .001, transitionAngle);
+      }
+
+      const previousCenter = previewLastRenderedCenter;
+      previewCarouselIndex = centerIndex;
+      previewCardId = cards[centerIndex]?.id || previewCardId;
+      previewLastRenderedCenter = centerIndex;
+      if (centerChanged || options.immediate === true || previousCenter < 0) {
+        updatePreviewCarouselControls(cards.length);
+        if (moving) {
+          // During a live drag/inertia, keep the rounded counter in lockstep without repeatedly restarting crossfade frames.
+          const caption = $('#preview-carousel-caption');
+          const count = $('#preview-current-count');
+          if (count) count.textContent = `${String(centerIndex + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
+          caption?.setAttribute('aria-label', `第 ${centerIndex + 1} 張，共 ${cards.length} 張`);
+        } else {
+          updatePreviewCarouselCaption(cards[centerIndex], centerIndex, cards.length);
+        }
+      }
+    }
+
+    function resetPreviewCardNodeStates(animateOutgoingIndex = -1) {
+      const stack = $('#preview-card-stack');
+      if (!stack) return;
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+      stack.querySelectorAll('.fan-card').forEach(node => {
+        const inner = node.querySelector('[data-preview-role="inner"]');
+        const isOutgoingFlippedCard = Number(node.dataset.previewIndex) === animateOutgoingIndex &&
+          inner?.classList.contains('is-flipped');
+        if (isOutgoingFlippedCard && !reducedMotion) {
+          // The former center card has become a side card. Keep its back face
+          // available while it uses the shared return-flip animation.
+          node.classList.add('is-motion-face-locked');
+          setCardFlipState(inner, false, true);
+        } else {
+          if (inner) setCardFlipState(inner, false, false);
+          node.classList.remove('is-motion-face-locked');
+        }
+      });
+      stack.querySelectorAll('.fan-card.is-showing-examples').forEach(node => node.classList.remove('is-showing-examples'));
+      stack.querySelectorAll('[data-preview-role="examples"]').forEach(overlay => {
+        overlay.classList.add('hidden');
+        overlay.setAttribute('aria-hidden', 'true');
+      });
+      stack.querySelectorAll('[data-preview-action="copy"]').forEach(button => {
+        button.classList.remove('is-copied');
+        button.setAttribute('aria-label', '複製單字');
+        button.title = '複製單字';
+      });
+      stack.querySelectorAll('[data-preview-role="front-face"]').forEach(face => {
+        face.classList.remove('is-inactive');
+        face.inert = false;
+        face.setAttribute('aria-hidden', 'false');
+      });
+      stack.querySelectorAll('[data-preview-action="flip"]').forEach(button => {
+        button.setAttribute('aria-label', '卡牌預覽，點擊翻面');
+        button.setAttribute('aria-pressed', 'false');
+      });
+    }
+
     function setPreviewExamplesMode(show) {
       const deck = getCurrentDeck();
       const card = deck?.cards.find(item => item.id === previewCardId);
@@ -8147,17 +8901,26 @@
       const nextPreviewExamplesState = Boolean(show && examples.length);
       if (nextPreviewExamplesState !== isShowingPreviewExamples) playAudioCue(nextPreviewExamplesState ? 'expand' : 'collapse');
       isShowingPreviewExamples = nextPreviewExamplesState;
-      const cardElement = $('#preview-card');
-      const overlay = $('#preview-card-examples');
+      const cardElement = getActivePreviewCardNode();
+      const inner = cardElement?.querySelector('[data-preview-role="inner"]');
+      const overlay = cardElement?.querySelector('[data-preview-role="examples"]');
       const button = $('#toggle-preview-examples-btn');
-      cardElement.classList.toggle('is-showing-examples', isShowingPreviewExamples);
-      overlay.classList.toggle('hidden', !isShowingPreviewExamples);
-      overlay.setAttribute('aria-hidden', String(!isShowingPreviewExamples));
-      button.disabled = examples.length === 0;
-      button.textContent = examples.length ? (isShowingPreviewExamples ? '返回單字' : '顯示例句') : '無例句';
-      button.classList.toggle('is-active', isShowingPreviewExamples);
-      button.setAttribute('aria-pressed', String(isShowingPreviewExamples));
-      button.title = button.textContent;
+      // Keep the flipped face rendered beneath the opaque examples layer; never fade the preserve-3d inner.
+      if (inner) {
+        inner.inert = isShowingPreviewExamples;
+        inner.setAttribute('aria-hidden', String(isShowingPreviewExamples));
+      }
+      cardElement?.classList.toggle('is-showing-examples', isShowingPreviewExamples);
+      overlay?.classList.toggle('hidden', !isShowingPreviewExamples);
+      overlay?.setAttribute('aria-hidden', String(!isShowingPreviewExamples));
+      if (overlay) overlay.inert = !isShowingPreviewExamples;
+      if (button) {
+        button.disabled = examples.length === 0;
+        button.textContent = examples.length ? (isShowingPreviewExamples ? '返回單字' : '顯示例句') : '無例句';
+        button.classList.toggle('is-active', isShowingPreviewExamples);
+        button.setAttribute('aria-pressed', String(isShowingPreviewExamples));
+        button.title = button.textContent;
+      }
     }
 
     function resetPreviewCopyState() {
@@ -8165,7 +8928,7 @@
         clearTimeout(previewCopyResetTimer);
         previewCopyResetTimer = null;
       }
-      const copyButton = $('#preview-word-copy-btn');
+      const copyButton = getActivePreviewCardNode()?.querySelector('[data-preview-action="copy"]');
       copyButton?.classList.remove('is-copied');
       if (copyButton && document.activeElement === copyButton) copyButton.blur();
       copyButton?.setAttribute('aria-label', '複製單字');
@@ -8185,7 +8948,7 @@
         clearTimeout(previewFrontFaceActivationTimer);
         previewFrontFaceActivationTimer = null;
       }
-      const frontFace = $('#preview-card-inner .preview-face-front');
+      const frontFace = getActivePreviewCardNode()?.querySelector('[data-preview-role="front-face"]');
       if (!frontFace) return;
       const applyState = value => {
         frontFace.classList.toggle('is-inactive', Boolean(value));
@@ -8198,7 +8961,7 @@
       }
       applyState(true);
       previewFrontFaceActivationTimer = setTimeout(() => {
-        const inner = $('#preview-card-inner');
+        const inner = getActivePreviewCardNode()?.querySelector('[data-preview-role="inner"]');
         if (frontFace.isConnected && inner && !inner.classList.contains('is-flipped')) {
           applyState(false);
         }
@@ -8209,12 +8972,13 @@
     async function copyPreviewWord(event) {
       event?.preventDefault();
       event?.stopPropagation();
-      const previewInner = $('#preview-card-inner');
-      const previewFrontFace = $('#preview-card-inner .preview-face-front');
+      const activeNode = getActivePreviewCardNode();
+      const previewInner = activeNode?.querySelector('[data-preview-role="inner"]');
+      const previewFrontFace = activeNode?.querySelector('[data-preview-role="front-face"]');
       if (previewInner?.classList.contains('is-flipped') || previewFrontFace?.inert) return;
       resetPreviewCopyState();
 
-      const word = String($('#preview-front-text')?.textContent || '').trim();
+      const word = String(activeNode?.querySelector('[data-preview-role="front-text"]')?.textContent || '').trim();
       const copyCardId = previewCardId;
       if (!word || !copyCardId) {
         resetPreviewCopyState();
@@ -8231,10 +8995,10 @@
         console.warn('Clipboard API copy failed; trying the compatibility fallback:', error);
       }
 
-      // Fallback for browsers/PWA contexts where Clipboard API is unavailable or denied.
       const previewBackdrop = $('#card-preview-modal');
       const previewIsOpen = previewBackdrop && previewBackdrop.getAttribute('aria-hidden') !== 'true';
       if (!copied && previewIsOpen && previewCardId === copyCardId) {
+        // Fallback for browsers/PWA contexts where Clipboard API is unavailable or denied.
         let fallbackField = null;
         const previousFocus = document.activeElement;
         try {
@@ -8260,6 +9024,8 @@
         }
       }
 
+      // The user may close the modal while an asynchronous clipboard request is pending.
+      // In that case, do not revive the success icon after the preview has closed/switched.
       if (!copied) {
         resetPreviewCopyState();
         showToast('複製失敗，請確認瀏覽器剪貼簿權限。');
@@ -8268,17 +9034,15 @@
 
       playAudioCue('pop');
       showToast(`已複製：${word}`);
-      // The user may close the modal while an asynchronous clipboard request is pending.
-      // In that case, do not revive the success icon after the preview has closed/switched.
       if (previewCardId !== copyCardId || !previewBackdrop || previewBackdrop.getAttribute('aria-hidden') === 'true') return;
 
-      resetPreviewCopyState();
-      const copyButton = $('#preview-word-copy-btn');
+      const currentNode = getActivePreviewCardNode();
+      const copyButton = currentNode?.querySelector('[data-preview-action="copy"]');
       const feedback = $('#preview-copy-feedback');
+      resetPreviewCopyState();
       copyButton?.classList.add('is-copied');
       copyButton?.setAttribute('aria-label', '已複製單字');
       if (copyButton) copyButton.title = '已複製單字';
-
       // Position the independent label just outside the capsule, using the
       // live viewport rect so neither card overflow nor 3D transforms can clip it.
       if (copyButton && feedback) {
@@ -8295,12 +9059,16 @@
 
     function flipPreviewCard() {
       if (isShowingPreviewExamples) return;
-      const inner = $('#preview-card-inner');
-      const flipped = inner.classList.toggle('is-flipped');
+      const activeNode = getActivePreviewCardNode();
+      const inner = activeNode?.querySelector('[data-preview-role="inner"]');
+      const flipButton = activeNode?.querySelector('[data-preview-action="flip"]');
+      if (!inner || !flipButton) return;
+      const flipped = !inner.classList.contains('is-flipped');
+      setCardFlipState(inner, flipped, true);
       const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       setPreviewFrontFaceInactive(flipped, flipped || reducedMotion ? 0 : 260);
-      $('#preview-card-flip-btn').setAttribute('aria-label', flipped ? '卡牌預覽背面，點擊翻回英文' : '卡牌預覽正面，點擊翻到中文');
-      $('#preview-card-flip-btn').setAttribute('aria-pressed', String(flipped));
+      flipButton.setAttribute('aria-label', flipped ? '卡牌預覽背面，點擊翻回英文' : '卡牌預覽正面，點擊翻到中文');
+      flipButton.setAttribute('aria-pressed', String(flipped));
       playAudioCue('flip');
       triggerHaptic('flip');
     }
@@ -8311,16 +9079,12 @@
       const horizontalPadding = (parseFloat(containerStyle.paddingLeft) || 0)
         + (parseFloat(containerStyle.paddingRight) || 0);
 
-      if (containerEl.id === 'preview-word-copy-btn') {
+      if (containerEl.matches('[data-preview-role="copy-trigger"]')) {
         // clientWidth/scrollWidth are layout dimensions and are not reduced by the modal's scale animation.
         const visibleIcons = Array.from(containerEl.querySelectorAll(':scope > svg'))
           .filter(icon => getComputedStyle(icon).display !== 'none');
-        const iconWidth = visibleIcons.reduce((total, icon) => {
-          return total + Math.max(icon.clientWidth, icon.scrollWidth);
-        }, 0);
-        const gap = parseFloat(containerStyle.columnGap)
-          || parseFloat(containerStyle.gap)
-          || 0;
+        const iconWidth = visibleIcons.reduce((total, icon) => total + Math.max(icon.clientWidth, icon.scrollWidth), 0);
+        const gap = parseFloat(containerStyle.columnGap) || parseFloat(containerStyle.gap) || 0;
         return Math.max(0, containerEl.clientWidth - horizontalPadding - iconWidth - gap);
       }
 
@@ -8338,23 +9102,19 @@
         textEl.style.fontSize = '';
         return;
       }
-
       // Always restore the CSS default first so short words never retain an old reduced size.
       textEl.style.fontSize = '';
       textEl.style.whiteSpace = 'nowrap';
       textEl.style.wordBreak = 'normal';
       textEl.style.overflowWrap = 'normal';
-
       const baseFontSize = parseFloat(getComputedStyle(textEl).fontSize) || 28;
       const availableWidth = getCardFrontTextAvailableWidth(textEl, containerEl);
       if (availableWidth <= 0) return;
-
       const minFontSize = 13;
       const overflows = () => textEl.scrollWidth > availableWidth;
       const words = text.split(/\s+/).filter(Boolean);
       const isPhrase = words.length > 1;
       let fontSize = baseFontSize;
-
       if (isPhrase && overflows()) {
         // Compact phrases first; if they still do not fit on one line, wrap only at whitespace.
         fontSize = Math.min(baseFontSize, 20);
@@ -8370,7 +9130,29 @@
           fontSize = Math.max(minFontSize, fontSize - 0.5);
           textEl.style.fontSize = `${fontSize}px`;
         }
+        // Extremely long single tokens must never spill into the fixed copy-icon slot.
+        // Keep the readable minimum size and wrap only when shrinking alone cannot fit.
+        if (overflows()) {
+          textEl.style.whiteSpace = 'normal';
+          textEl.style.wordBreak = 'normal';
+          textEl.style.overflowWrap = 'anywhere';
+        }
       }
+    }
+
+    function fitPreviewCardNodeFrontText(cardNode) {
+      if (!cardNode) return;
+      fitCardFrontText(
+        cardNode.querySelector('[data-preview-role="front-text"]'),
+        cardNode.querySelector('[data-preview-role="copy-trigger"]')
+      );
+    }
+
+    function fitVisiblePreviewCardFrontTexts() {
+      const previewModal = $('#card-preview-modal');
+      const stack = $('#preview-card-stack');
+      if (!previewModal || previewModal.classList.contains('hidden') || !stack) return;
+      stack.querySelectorAll('.fan-card').forEach(fitPreviewCardNodeFrontText);
     }
 
     let cardFrontTextFitFrame = 0;
@@ -8380,9 +9162,10 @@
         cardFrontTextFitFrame = 0;
         const previewModal = $('#card-preview-modal');
         if (previewCardId && previewModal && !previewModal.classList.contains('hidden')) {
-          fitCardFrontText($('#preview-front-text'), $('#preview-word-copy-btn'));
+          // Every visible neighbor can become the active card during a live drag.
+          // Pre-fit the whole mounted window so no newly centered long word flashes at its base size.
+          fitVisiblePreviewCardFrontTexts();
         }
-
         const studyView = $('#view-study');
         const studyText = $('#study-front-text');
         if (studyView && !studyView.classList.contains('hidden') && studyText?.textContent.trim()) {
@@ -8392,37 +9175,213 @@
     }
     window.addEventListener('resize', scheduleVisibleCardFrontTextFit, { passive:true });
 
-    function openCardPreview(cardId) {
+    function stopPreviewMotionFrame() {
+      if (previewMotionFrame) cancelAnimationFrame(previewMotionFrame);
+      previewMotionFrame = 0;
+      previewMotionToken++;
+    }
+
+    function cancelPreviewVirtualMotion() {
+      stopPreviewMotionFrame();
+      previewMotionTarget = null;
+      previewMotionOriginIndex = -1;
+      previewMotionStartedAt = 0;
+      previewMotionStartIndex = -1;
+      $('#preview-carousel-viewport')?.classList.remove('is-virtual-motion', 'is-dragging');
+    }
+
+    function getPreviewStepPixels() {
+      const activeNode = getActivePreviewCardNode();
+      const cardWidth = activeNode?.offsetWidth || Math.min(window.innerWidth * (previewMobileMediaQuery?.matches ? .68 : .28), previewMobileMediaQuery?.matches ? 270 : 380);
+      return cardWidth * (previewMobileMediaQuery?.matches ? .52 : .58);
+    }
+
+    function updatePreviewVirtualProgress() {
       const deck = getCurrentDeck();
-      const card = deck?.cards.find(item => item.id === cardId);
-      if (!card) return;
-      resetPreviewCopyState();
-      previewCardId = card.id;
-      $('#preview-front-text').textContent = card.front;
-      setCardPhonetic($('#preview-front-phonetic'), card);
-      $('#preview-front-pos').innerHTML = frontPosBadgesMarkup(card);
-      $('#preview-back-text').innerHTML = meaningMarkup(card);
-      renderCardExamplesList($('#preview-card-examples-list'), card);
-      const badge = $('#preview-status-badge');
-      badge.className = `status-badge ${statusClass(card.status)}`;
-      badge.innerHTML = `${statusIcon(card.status)}<span>${statusLabel(card.status)}</span>`;
-      $('#preview-card-inner').classList.remove('is-flipped');
-      setPreviewFrontFaceInactive(false);
-      $('#preview-card-flip-btn').setAttribute('aria-label', '卡牌預覽，點擊翻面');
-      $('#preview-card-flip-btn').setAttribute('aria-pressed', 'false');
+      if (!deck?.cards?.length) return;
+      const center = clampPreviewValue(Math.round(previewVirtualIndex), 0, deck.cards.length - 1);
+      if (center !== previewCarouselIndex) {
+        previewCarouselIndex = center;
+        previewCardId = deck.cards[center]?.id || previewCardId;
+      }
+    }
+
+    function rubberBandPreviewIndex(value, maxIndex) {
+      if (value < 0) return value * .24;
+      if (value > maxIndex) return maxIndex + (value - maxIndex) * .24;
+      return value;
+    }
+
+    function settlePreviewAtIndex(targetIndex, originIndex = previewMotionOriginIndex) {
+      const deck = getCurrentDeck();
+      const stack = $('#preview-card-stack');
+      const viewport = $('#preview-carousel-viewport');
+      if (!deck?.cards?.length || !stack) {
+        cancelPreviewVirtualMotion();
+        return;
+      }
+      const target = clampPreviewValue(Math.round(targetIndex), 0, deck.cards.length - 1);
+      const changedCard = originIndex >= 0 && target !== originIndex;
+      stopPreviewMotionFrame();
+      previewVirtualIndex = target;
+      previewCarouselIndex = target;
+      previewCardId = deck.cards[target].id;
+      if (changedCard) {
+        // The previous face is allowed to remain visible throughout movement; reset it only after the new card settles.
+        if (isShowingPreviewExamples) playAudioCue('collapse');
+        isShowingPreviewExamples = false;
+        resetPreviewCardNodeStates(originIndex);
+      }
+      renderPreviewCarouselWindow({ immediate:true, moving:false });
+      viewport?.classList.remove('is-dragging', 'is-virtual-motion');
+      previewMotionTarget = null;
+      previewMotionOriginIndex = -1;
+      previewMotionStartedAt = 0;
+      previewMotionStartIndex = -1;
       setPreviewExamplesMode(false);
-      openModal($('#card-preview-modal'));
+      setPreviewFrontFaceInactive(false);
+      updatePreviewCarouselControls(deck.cards.length);
       requestAnimationFrame(() => {
-        if (previewCardId === card.id) {
-          fitCardFrontText($('#preview-front-text'), $('#preview-word-copy-btn'));
+        const activeNode = getActivePreviewCardNode();
+        if (activeNode && previewCardId === deck.cards[target]?.id) {
+          fitCardFrontText(
+            activeNode.querySelector('[data-preview-role="front-text"]'),
+            activeNode.querySelector('[data-preview-role="copy-trigger"]')
+          );
         }
       });
     }
 
+    function animatePreviewToIndex(targetIndex, options = {}) {
+      const deck = getCurrentDeck();
+      const viewport = $('#preview-carousel-viewport');
+      if (!deck?.cards?.length || !viewport) return;
+      const maxIndex = deck.cards.length - 1;
+      const target = clampPreviewValue(Math.round(Number(targetIndex)), 0, maxIndex);
+      if (!Number.isFinite(target)) return;
+
+      const hadAnimation = previewMotionFrame !== 0;
+      if (!hadAnimation && previewMotionOriginIndex < 0) {
+        previewMotionOriginIndex = previewCarouselIndex >= 0 ? previewCarouselIndex : target;
+      }
+      stopPreviewMotionFrame();
+      const start = Number.isFinite(previewVirtualIndex) && previewVirtualIndex >= 0
+        ? previewVirtualIndex
+        : previewCarouselIndex;
+      const startIndex = previewCarouselIndex;
+      previewMotionStartIndex = startIndex;
+      previewMotionTarget = target;
+      if (isShowingPreviewExamples && Math.abs(target - start) > .001) setPreviewExamplesMode(false);
+      viewport.classList.add('is-virtual-motion');
+      viewport.classList.remove('is-dragging');
+
+      const distance = target - start;
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (Math.abs(distance) < .001) {
+        settlePreviewAtIndex(target, previewMotionOriginIndex);
+        return;
+      }
+      const duration = reducedMotion
+        ? 90
+        : clampPreviewValue((options.inertia ? 210 : 190) + Math.abs(distance) * (options.inertia ? 58 : 72), 190, 820);
+      const token = previewMotionToken;
+      const startTime = performance.now();
+      previewMotionStartedAt = startTime;
+
+      const frame = now => {
+        if (token !== previewMotionToken) return;
+        const progress = clampPreviewValue((now - startTime) / duration, 0, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        previewVirtualIndex = lerpPreviewValue(start, target, eased);
+        updatePreviewVirtualProgress();
+        renderPreviewCarouselWindow({ moving:true });
+        if (progress < 1) {
+          previewMotionFrame = requestAnimationFrame(frame);
+        } else {
+          previewMotionFrame = 0;
+          settlePreviewAtIndex(target, previewMotionOriginIndex);
+        }
+      };
+      previewMotionFrame = requestAnimationFrame(frame);
+    }
+
+    function finishPreviewPointerInertia(gesture, event) {
+      const deck = getCurrentDeck();
+      if (!deck?.cards?.length) return;
+      const maxIndex = deck.cards.length - 1;
+      const samples = gesture.samples || [];
+      const now = performance.now();
+      if (!samples.length || now - samples[samples.length - 1].time > 8) {
+        samples.push({ x:event?.clientX ?? gesture.lastX, time:now });
+      }
+      while (samples.length > 2 && now - samples[0].time > 120) samples.shift();
+      let velocityIndex = 0;
+      if (samples.length >= 2) {
+        const first = samples[0];
+        const last = samples[samples.length - 1];
+        const elapsed = Math.max(1, last.time - first.time);
+        const fingerVelocity = (last.x - first.x) / elapsed;
+        velocityIndex = -fingerVelocity / gesture.stepPx;
+      }
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const momentum = reducedMotion ? 0 : clampPreviewValue(velocityIndex * 280, -7, 7);
+      const projected = previewVirtualIndex + momentum;
+      const target = clampPreviewValue(Math.round(projected), 0, maxIndex);
+      previewMotionOriginIndex = gesture.originIndex >= 0 ? gesture.originIndex : previewMotionOriginIndex;
+      animatePreviewToIndex(target, { inertia:!reducedMotion, originIndex:gesture.originIndex });
+    }
+
+    function navigatePreviewToIndex(targetIndex) {
+      const deck = getCurrentDeck();
+      if (!deck || !deck.cards.length) return;
+      const nextIndex = Math.max(0, Math.min(deck.cards.length - 1, Number(targetIndex)));
+      if (!Number.isInteger(nextIndex)) return;
+      animatePreviewToIndex(nextIndex);
+    }
+
+    function navigatePreviewBy(direction) {
+      const current = Number.isFinite(previewVirtualIndex) && previewVirtualIndex >= 0
+        ? Math.round(previewVirtualIndex)
+        : previewCarouselIndex;
+      navigatePreviewToIndex(current + (direction < 0 ? -1 : 1));
+    }
+
+    function openCardPreview(cardId) {
+      cancelPreviewVirtualMotion();
+      const deck = getCurrentDeck();
+      const index = deck?.cards.findIndex(item => item.id === cardId) ?? -1;
+      if (!deck || index < 0) return;
+      resetPreviewCopyState();
+      $('#preview-card-stack').replaceChildren();
+      previewCardId = cardId;
+      previewCarouselIndex = index;
+      previewVirtualIndex = index;
+      previewMotionOriginIndex = index;
+      isShowingPreviewExamples = false;
+      previewLastRenderedCenter = -1;
+      renderPreviewCarouselWindow({ immediate:true });
+      setPreviewFrontFaceInactive(false);
+      setPreviewExamplesMode(false);
+      openModal($('#card-preview-modal'), { focusDialog:true });
+      requestAnimationFrame(() => {
+        if (previewCardId === cardId) fitVisiblePreviewCardFrontTexts();
+      });
+    }
+
     function closeCardPreview() {
+      cancelPreviewVirtualMotion();
       resetPreviewCopyState();
       setPreviewFrontFaceInactive(true);
       setPreviewExamplesMode(false);
+      const viewport = $('#preview-carousel-viewport');
+      viewport?.classList.remove('is-dragging');
+      const stack = $('#preview-card-stack');
+      stack?.querySelectorAll('.fan-card').forEach(removePreviewFanCardNode);
+      stack?.replaceChildren();
+      previewPointerGesture = null;
+      previewCarouselIndex = -1;
+      previewVirtualIndex = -1;
+      previewLastRenderedCenter = -1;
       closeModal($('#card-preview-modal'));
       previewCardId = null;
     }
@@ -9475,7 +10434,7 @@
         cancelStudyDragFrame();
         shell.style.transition = 'none';
         inner.style.transition = 'none';
-        inner.classList.remove('is-flipped');
+        setCardFlipState(inner, false, false);
         void inner.offsetWidth;
         inner.style.transition = '';
 
@@ -9538,7 +10497,9 @@
 
     function flipStudyCard() {
       if (isAdvancing || isShowingStudyExamples) return;
-      $('#study-card-inner').classList.toggle('is-flipped');
+      const inner = $('#study-card-inner');
+      const flipped = !inner.classList.contains('is-flipped');
+      setCardFlipState(inner, flipped, true);
       playAudioCue('flip');
       triggerHaptic('flip');
     }
@@ -10103,13 +11064,170 @@
     $('#close-add-card-btn').addEventListener('click', closeAddCardModal);
     $('#add-card-modal').addEventListener('click', event => { if (event.target === $('#add-card-modal')) closeAddCardModal(); });
     $('#card-preview-modal').addEventListener('click', event => { if (event.target === $('#card-preview-modal')) closeCardPreview(); });
-    $('#preview-card-flip-btn').addEventListener('click', flipPreviewCard);
-    $('#preview-word-copy-btn').addEventListener('click', copyPreviewWord);
+    $('#preview-card-stack').addEventListener('click', event => {
+      if (Date.now() < previewSuppressClickUntil) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        return;
+      }
+      const cardNode = event.target.closest('.fan-card');
+      if (!cardNode) return;
+      if (!cardNode.classList.contains('is-active')) {
+        navigatePreviewToIndex(Number(cardNode.dataset.previewIndex));
+        return;
+      }
+      const action = event.target.closest('[data-preview-action]')?.dataset.previewAction;
+      if (action === 'copy') {
+        void copyPreviewWord(event);
+        return;
+      }
+      if (action === 'flip') flipPreviewCard();
+    });
+    $('#card-preview-modal').addEventListener('keydown', event => {
+      if ($('#card-preview-modal').classList.contains('hidden')) return;
+      const target = event.target;
+      const isTextEntry = target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+      const sideCard = target instanceof HTMLElement ? target.closest('.fan-card:not(.is-active)') : null;
+      if (sideCard && (event.key === 'Enter' || event.key === ' ' || event.code === 'Space')) {
+        event.preventDefault();
+        navigatePreviewToIndex(Number(sideCard.dataset.previewIndex));
+        return;
+      }
+      if (isTextEntry) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        navigatePreviewBy(event.key === 'ArrowLeft' ? -1 : 1);
+        return;
+      }
+      if ((event.key === ' ' || event.code === 'Space') && !(target instanceof HTMLElement && target.closest('button, a, [role="button"]'))) {
+        event.preventDefault();
+        flipPreviewCard();
+      }
+    });
+    $('#preview-carousel-prev-btn').addEventListener('click', () => navigatePreviewBy(-1));
+    $('#preview-carousel-next-btn').addEventListener('click', () => navigatePreviewBy(1));
     $('#toggle-preview-examples-btn').addEventListener('click', () => {
       if (!previewCardId) return;
       setPreviewExamplesMode(!isShowingPreviewExamples);
     });
     $('#return-card-preview-btn').addEventListener('click', closeCardPreview);
+
+    const previewCarouselViewport = $('#preview-carousel-viewport');
+    const syncPreviewCarouselBreakpoint = () => {
+      const nextRadius = getPreviewVisibleRadius();
+      if (nextRadius === previewVisibleRadius) return;
+      previewVisibleRadius = nextRadius;
+      const previewModal = $('#card-preview-modal');
+      if (previewCardId && previewCarouselIndex >= 0 && previewModal && !previewModal.classList.contains('hidden')) {
+        renderPreviewCarouselWindow({ immediate:true, moving:previewMotionFrame !== 0 || Boolean(previewPointerGesture) });
+      } else {
+        previewLastRenderedCenter = previewCarouselIndex;
+      }
+    };
+    if (previewMobileMediaQuery?.addEventListener) {
+      previewMobileMediaQuery.addEventListener('change', syncPreviewCarouselBreakpoint);
+    } else if (previewMobileMediaQuery?.addListener) {
+      previewMobileMediaQuery.addListener(syncPreviewCarouselBreakpoint);
+    }
+
+    previewCarouselViewport.addEventListener('pointerdown', event => {
+      if (event.button !== undefined && event.button !== 0) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (!target || target.closest('.preview-word-copy-trigger, [data-preview-action="copy"], .preview-carousel-navigation, .preview-actions, button:not(.preview-card-flip-control), input, textarea, select, [contenteditable="true"]')) return;
+      const cardNode = target.closest('.fan-card');
+      if (!cardNode || cardNode.classList.contains('is-exiting')) return;
+
+      const wasAnimating = previewMotionFrame !== 0;
+      if (wasAnimating) {
+        // Catch the exact in-flight virtual position instead of snapping back to the last integer index.
+        stopPreviewMotionFrame();
+        previewMotionTarget = null;
+        previewCarouselViewport.classList.add('is-virtual-motion');
+        renderPreviewCarouselWindow({ moving:true });
+      }
+      const stepPx = Math.max(48, getPreviewStepPixels());
+      const now = performance.now();
+      previewPointerGesture = {
+        pointerId:event.pointerId,
+        startX:event.clientX,
+        startY:event.clientY,
+        lastX:event.clientX,
+        lastY:event.clientY,
+        deltaX:0,
+        deltaY:0,
+        startVirtualIndex:Number.isFinite(previewVirtualIndex) ? previewVirtualIndex : previewCarouselIndex,
+        originIndex:previewMotionOriginIndex >= 0 ? previewMotionOriginIndex : previewCarouselIndex,
+        stepPx,
+        samples:[{ x:event.clientX, time:now }],
+        dragging:false,
+        interruptedMotion:wasAnimating
+      };
+      if (!wasAnimating) previewMotionOriginIndex = previewCarouselIndex;
+      // Pointer capture is intentionally delayed until horizontal intent is confirmed.
+    });
+
+    previewCarouselViewport.addEventListener('pointermove', event => {
+      const gesture = previewPointerGesture;
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      gesture.deltaX = event.clientX - gesture.startX;
+      gesture.deltaY = event.clientY - gesture.startY;
+      gesture.lastX = event.clientX;
+      gesture.lastY = event.clientY;
+      const now = performance.now();
+      gesture.samples.push({ x:event.clientX, time:now });
+      while (gesture.samples.length > 2 && now - gesture.samples[0].time > 120) gesture.samples.shift();
+
+      if (!gesture.dragging) {
+        const horizontalIntent = Math.abs(gesture.deltaX) > 7 && Math.abs(gesture.deltaX) > Math.abs(gesture.deltaY) * 1.15;
+        if (horizontalIntent) {
+          gesture.dragging = true;
+          if (isShowingPreviewExamples) setPreviewExamplesMode(false);
+          previewCarouselViewport.classList.add('is-dragging', 'is-virtual-motion');
+          try { previewCarouselViewport.setPointerCapture(event.pointerId); } catch (_) {}
+        } else if (Math.abs(gesture.deltaY) > 10 && Math.abs(gesture.deltaY) > Math.abs(gesture.deltaX)) {
+          previewPointerGesture = null;
+          if (gesture.interruptedMotion) animatePreviewToIndex(Math.round(previewVirtualIndex));
+          return;
+        }
+      }
+
+      if (gesture.dragging) {
+        event.preventDefault();
+        const maxIndex = Math.max(0, (getCurrentDeck()?.cards.length || 1) - 1);
+        const rawIndex = gesture.startVirtualIndex - gesture.deltaX / gesture.stepPx;
+        previewVirtualIndex = rubberBandPreviewIndex(rawIndex, maxIndex);
+        updatePreviewVirtualProgress();
+        renderPreviewCarouselWindow({ moving:true });
+      }
+    }, { passive:false });
+
+    const finishPreviewPointerGesture = event => {
+      const gesture = previewPointerGesture;
+      if (!gesture || (event.pointerId !== undefined && gesture.pointerId !== event.pointerId)) return;
+      previewPointerGesture = null;
+      if (gesture.dragging) {
+        previewSuppressClickUntil = Date.now() + 360;
+        previewCarouselViewport.classList.remove('is-dragging');
+        finishPreviewPointerInertia(gesture, event);
+      } else if (gesture.interruptedMotion) {
+        // A tap interrupts momentum, then gently settles at the nearest card before its click handler runs.
+        previewCarouselViewport.classList.remove('is-dragging');
+        animatePreviewToIndex(Math.round(previewVirtualIndex));
+      }
+      try {
+        if (event.pointerId !== undefined && previewCarouselViewport.hasPointerCapture(event.pointerId)) {
+          previewCarouselViewport.releasePointerCapture(event.pointerId);
+        }
+      } catch (_) {}
+    };
+    previewCarouselViewport.addEventListener('pointerup', finishPreviewPointerGesture);
+    previewCarouselViewport.addEventListener('pointercancel', finishPreviewPointerGesture);
+    previewCarouselViewport.addEventListener('click', event => {
+      if (Date.now() < previewSuppressClickUntil) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+    }, true);
     $('#edit-card-preview-btn').addEventListener('click', editPreviewCard);
     $('#delete-card-preview-btn').addEventListener('click', deletePreviewCard);
 
