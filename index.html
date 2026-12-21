@@ -468,35 +468,6 @@
       flex: 0 0 15px;
       display: block;
     }
-    .guest-backup-hint {
-      margin: -4px 2px 14px;
-      padding: 9px 12px;
-      border: 1px solid #fde68a;
-      border-radius: 12px;
-      background: #fffbeb;
-      color: #92400e;
-      font-size: 12px;
-      font-weight: 650;
-      line-height: 1.55;
-      transition:background-color .25s ease, color .25s ease, border-color .25s ease;
-    }
-    .guest-backup-link {
-      display: inline;
-      padding: 0 2px;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-      color: var(--primary-dark);
-      font: inherit;
-      font-weight: 800;
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      cursor: pointer;
-      transition:color .25s ease;
-    }
-    .guest-backup-link:hover {
-      color: var(--primary);
-    }
     .deck-sync-pill {
       display: inline-flex;
       align-items: center;
@@ -2901,16 +2872,6 @@
       color: var(--muted);
       background: var(--surface-soft);
     }
-    :root[data-theme="dark"] .guest-backup-hint,
-    :root[data-theme="retro"] .guest-backup-hint {
-      color: var(--warning);
-      background-color: var(--warning-bg);
-      border-color: var(--line);
-    }
-    :root[data-theme="dark"] .guest-backup-link,
-    :root[data-theme="retro"] .guest-backup-link {
-      color: var(--primary);
-    }
     :root[data-theme="dark"] .progress-track,
     :root[data-theme="retro"] .progress-track {
       background: var(--surface-soft);
@@ -3108,7 +3069,7 @@
     html, body, .app-shell, .account-bar, .panel, .empty-state, .stat-card, .btn-undo-card,
     .modal-backdrop, .modal:not(.study-options-modal), .settings-menu-header, .settings-menu-body, .add-card-form-body,
     .dict-import-modal, .dict-import-results, .experience-setting-row, .experience-volume-row,
-    .guest-backup-hint, .guest-backup-link, .menu-list-btn, .menu-list-btn-icon,
+    .menu-list-btn, .menu-list-btn-icon,
     .menu-section-title, .modal-subtitle, .form-label, .number-help, .experience-setting-hint,
     .experience-volume-label, .preview-face, .preview-face-back, .dict-import-section, .dict-import-check-row {
       transition:background-color .25s ease, color .25s ease, border-color .25s ease;
@@ -3188,7 +3149,7 @@
       html, body, .app-shell, .account-bar, .panel, .empty-state, .stat-card, .btn-undo-card,
       .modal-backdrop, .modal, .settings-menu-header, .settings-menu-body, .add-card-form-body,
       .dict-import-modal, .dict-import-results, .preview-face, .preview-face-back, .experience-setting-row, .experience-volume-row,
-      .guest-backup-hint, .guest-backup-link, .menu-list-btn, .menu-list-btn-icon,
+      .menu-list-btn, .menu-list-btn-icon,
       .menu-section-title, .modal-subtitle, .settings-menu-credit, .theme-option-btn,
       .btn, .text-input, .text-area, .number-input, .audio-volume-slider {
         transition-duration: 0.01ms !important;
@@ -3776,10 +3737,6 @@
           <span>Google 登入</span>
         </button>
         <button class="btn btn-quiet btn-small google-logout-icon-btn hidden" id="google-logout-btn" type="button" aria-label="登出" title="登出"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></svg></button>
-      </div>
-
-      <div class="guest-backup-hint" id="guest-backup-hint" role="note">
-        登入前，請先參考<button class="guest-backup-link" id="guest-backup-hint-link" type="button">資料儲存與雲端同步說明</button>（右上選單）
       </div>
 
       <div class="deck-create-wrap">
@@ -5999,7 +5956,6 @@
       const nameEl = $('#account-name');
       const loginBtn = $('#google-login-btn');
       const logoutBtn = $('#google-logout-btn');
-      const guestHintEl = $('#guest-backup-hint');
 
       if (user) {
         nameEl.textContent = user.displayName || user.email || '已登入 Google 帳號';
@@ -6011,14 +5967,12 @@
         }
         loginBtn.classList.add('hidden');
         logoutBtn.classList.remove('hidden');
-        guestHintEl.classList.add('hidden');
         setSyncStatus(navigator.onLine ? 'syncing' : 'offline');
       } else {
         avatarEl.innerHTML = USER_GUEST_ICON_SVG;
         nameEl.textContent = '未登入 Google 帳號';
         loginBtn.classList.remove('hidden');
         logoutBtn.classList.add('hidden');
-        guestHintEl.classList.remove('hidden');
         setSyncStatus('local');
       }
     }
@@ -11818,7 +11772,6 @@
     $('#backup-info-btn').addEventListener('click', () => {
       openModal($('#backup-info-modal'));
     });
-    $('#guest-backup-hint-link').addEventListener('click', () => openModal($('#backup-info-modal')));
     $('#close-backup-info-btn').addEventListener('click', () => closeModal($('#backup-info-modal')));
     $('#dismiss-backup-info-btn').addEventListener('click', () => closeModal($('#backup-info-modal')));
     $('#backup-info-modal').addEventListener('click', event => {
